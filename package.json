@@ -1,0 +1,27 @@
+{
+  "name": "party-photo-wall",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A party photo wall: guests upload from their phones and photos appear live as polaroids on a projector.",
+  "license": "MIT",
+  "keywords": [
+    "party",
+    "photo-wall",
+    "projector",
+    "event",
+    "polaroid"
+  ],
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js"
+  },
+  "dependencies": {
+    "archiver": "^7.0.1",
+    "express": "^4.21.2",
+    "multer": "^2.0.2",
+    "qrcode": "^1.5.4"
+  }
+}

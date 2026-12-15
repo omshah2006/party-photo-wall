@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#efe6d6">
+<title>{{TITLE}} 📸</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Caveat:wght@600;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #efe6d6; --ink: #2b2622; --soft: #7a6f63; --frame: #fbf9f4; --film: #1f1c1a;
+    --red: #e4572e; --orange: #f39237; --yellow: #f6c445; --green: #5fae5a; --blue: #3a8fd1;
+    --marker: "Permanent Marker", "Marker Felt", "Comic Sans MS", cursive;
+    --hand: Caveat, "Bradley Hand", "Segoe Print", cursive;
+    --type: "Courier Prime", "Courier New", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100dvh; color: var(--ink); font: 16px/1.4 var(--type);
+    padding: max(28px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
+    background-color: var(--paper);
+    /* film grain */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .16 0 0 0 0 .1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  main { max-width: 400px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; }
+
+  /* Title */
+  h1 { font: 400 clamp(44px, 13vw, 58px)/1 var(--marker); margin: 6px 0 0; transform: rotate(-2.5deg); letter-spacing: .01em; text-align: center; }
+  .stripe { display: flex; width: 168px; height: 7px; margin: 14px 0 30px; transform: rotate(-2.5deg); border-radius: 2px; overflow: hidden; }
+  .stripe i { flex: 1; }
+  .stripe i:nth-child(1) { background: var(--red); } .stripe i:nth-child(2) { background: var(--orange); }
+  .stripe i:nth-child(3) { background: var(--yellow); } .stripe i:nth-child(4) { background: var(--green); }
+  .stripe i:nth-child(5) { background: var(--blue); }
+
+  /* The polaroid */
+  .polaroid { position: relative; width: min(100%, 360px); background: var(--frame); padding: 16px 16px 0; transform: rotate(1.2deg);
+    box-shadow: 0 1px 1px rgba(0,0,0,.08), 0 10px 24px -6px rgba(60,40,20,.35), 0 30px 50px -20px rgba(60,40,20,.3); }
+  .polaroid::before { /* masking tape */
+    content: ""; position: absolute; top: -14px; left: 50%; width: 110px; height: 30px; transform: translateX(-50%) rotate(-3deg);
+    background: rgba(246, 226, 170, .75); box-shadow: 0 1px 2px rgba(0,0,0,.1); z-index: 1; }
+  .shot { position: relative; display: block; width: 100%; aspect-ratio: 1; border: 0; padding: 0; cursor: pointer; overflow: hidden;
+    background: radial-gradient(circle at 50% 40%, #34302c, var(--film) 70%); color: #e9e1d3; font: inherit; }
+  .shot:active { filter: brightness(1.15); }
+  .shot .cta { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+  .shot svg { width: 64px; height: 64px; }
+  .shot .cta span { font: 700 15px var(--type); letter-spacing: .18em; text-transform: uppercase; }
+  .shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+  .shot.has-photo .cta { display: none; }
+  .shot.has-photo img { opacity: 1; }
+  /* "developing": the photo slowly fades up from dark, like real instant film */
+  .shot img.developing { filter: brightness(.25) sepia(.7) saturate(.6) blur(3px); transition: none; }
+  .shot img.developed { filter: none; transition: filter 3.5s ease-out; }
+  .shot .again { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: none; white-space: nowrap;
+    background: rgba(31,28,26,.78); color: #f3ecdf; font: 700 12px var(--type); letter-spacing: .14em; text-transform: uppercase;
+    padding: 8px 12px; border-radius: 999px; }
+  .shot.done .again { display: block; }
+
+  .caption { display: block; width: 100%; border: 0; background: transparent; outline: none; text-align: center; color: var(--ink);
+    font: 700 30px/1 var(--hand); padding: 22px 6px 26px; }
+  .caption::placeholder { color: #b6ab9c; }
+  .caption:disabled { -webkit-text-fill-color: currentColor; opacity: 1; }
+  body:not(.drafting):not(.posted) .caption { visibility: hidden; }
+  .shot.has-photo:not(.done) { cursor: default; }
+  .shot.has-photo:not(.done):active { filter: none; }
+
+  .post { margin-top: 18px; width: min(100%, 360px); padding: 17px; border: 2px solid var(--ink); border-radius: 4px; cursor: pointer;
+    background: var(--ink); color: var(--frame); font: 700 17px var(--type); letter-spacing: .12em; text-transform: uppercase;
+    box-shadow: 4px 4px 0 var(--red); }
+  .post:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--red); }
+  .post:disabled { opacity: .6; transform: none; }
+  .links { display: flex; justify-content: center; gap: 22px; margin-top: 16px; }
+  .link { border: 0; background: none; padding: 6px 2px; color: var(--soft); cursor: pointer;
+    font: 700 13px var(--type); letter-spacing: .08em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; }
+  body:not(.drafting) .post, body:not(.drafting) .links { display: none; }
+  body.drafting .library { display: none; }
+
+  /* Status line, typed like a label */
+  #status { min-height: 22px; margin: 22px 0 0; font: 700 14px var(--type); letter-spacing: .06em; text-align: center; color: var(--soft); }
+  #status.ok { color: #3d7a39; } #status.err { color: #b8401f; }
+
+  .library { margin-top: 18px; width: min(100%, 360px); display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 16px; border: 2px solid var(--ink); border-radius: 4px; background: var(--frame); color: var(--ink); cursor: pointer;
+    font: 700 16px var(--type); letter-spacing: .12em; text-transform: uppercase; box-shadow: 4px 4px 0 var(--ink); }
+  .library:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+  .library svg { width: 22px; height: 22px; }
+
+  /* Your recent shots: little polaroids */
+  #mine { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 30px; }
+  .mini { width: 70px; background: var(--frame); padding: 5px 5px 16px; box-shadow: 0 4px 10px -3px rgba(60,40,20,.4); position: relative; }
+  .mini:nth-child(odd) { transform: rotate(-4deg); } .mini:nth-child(even) { transform: rotate(3deg); }
+  .mini img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--film); }
+  .mini b { position: absolute; bottom: 1px; left: 0; right: 0; text-align: center; font: 700 11px var(--type); color: var(--soft); }
+  .mini.ok b { color: #3d7a39; } .mini.err b { color: #b8401f; }
+
+  input[type=file] { display: none; }
+  canvas#confetti { position: fixed; inset: 0; pointer-events: none; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <h1>{{TITLE}}</h1>
+  <div class="stripe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+  <div class="polaroid">
+    <button class="shot" id="shot" type="button" aria-label="Take a photo">
+      <div class="cta">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.8l1.4-2h6.6l1.4 2h1.8A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+        <span>Take a photo</span>
+      </div>
+      <img id="preview" alt="">
+      <div class="again">Tap to take another</div>
+    </button>
+    <input class="caption" id="caption" type="text" maxlength="120" placeholder="write a caption…" autocomplete="off" enterkeyhint="send">
+  </div>
+
+  <div id="status" role="status"></div>
+
+  <button class="post" id="postBtn" type="button">Post to the wall</button>
+  <div class="links">
+    <button class="link" id="discardBtn" type="button">Discard</button>
+    <button class="link" id="restBtn" type="button" hidden>Post all</button>
+  </div>
+
+  <button class="library" id="libraryBtn" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/>
+    </svg>
+    Choose from library
+  </button>
+
+  <div id="mine"></div>
+
+  <input id="cameraInput" type="file" accept="image/*" capture="environment">
+  <input id="libraryInput" type="file" accept="image/*" multiple>
+</main>
+<canvas id="confetti"></canvas>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const captionEl = $('caption'), shot = $('shot'), preview = $('preview'), statusEl = $('status');
+
+const postBtn = $('postBtn'), restBtn = $('restBtn');
+
+// "Post all" sends the one in the frame with its caption, and the rest without captions.
+// Flow: pick/take photo(s) → each one develops in the polaroid → write a caption → Post.
+// Photos stay on the phone until Post, so nothing half-finished reaches the wall.
+let drafts = [];      // { file, url, mini } waiting for a caption, first one is in the frame
+let posting = false;
+
+shot.onclick = () => { if (!drafts.length) $('cameraInput').click(); };
+$('libraryBtn').onclick = () => $('libraryInput').click();
+$('cameraInput').onchange = (e) => handle(e.target);
+$('libraryInput').onchange = (e) => handle(e.target);
+captionEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { captionEl.blur(); post(); } });
+postBtn.onclick = () => post();
+$('discardBtn').onclick = () => { if (posting) return; const d = drafts.shift(); d.mini.remove(); URL.revokeObjectURL(d.url); next(); };
+restBtn.onclick = async () => {
+  await post();
+  while (drafts.length && !posting) { captionEl.value = ''; if (!(await post())) break; }
+};
+
+function handle(input) {
+  const files = [...input.files];
+  input.value = '';
+  if (!files.length) return;
+  const wasEmpty = !drafts.length;
+  files.forEach((file) => {
+    const url = URL.createObjectURL(file);
+    drafts.push({ file, url, mini: addMini(url) });
+  });
+  if (wasEmpty) next(); else updateControls();
+}
+
+function addMini(url) {
+  const el = document.createElement('div');
+  el.className = 'mini';
+  el.innerHTML = '<img alt=""><b>…</b>';
+  el.querySelector('img').src = url;
+  $('mine').prepend(el);
+  return el;
+}
+
+// Put the next waiting photo in the frame, or go back to the "take a photo" state.
+function next() {
+  captionEl.value = '';
+  if (!drafts.length) {
+    document.body.classList.remove('drafting');
+    if (!document.body.classList.contains('posted')) { shot.classList.remove('has-photo', 'done'); preview.removeAttribute('src'); }
+    else shot.classList.add('done');
+    captionEl.disabled = true;
+    return;
+  }
+  document.body.classList.add('drafting');
+  document.body.classList.remove('posted');
+  captionEl.disabled = false;
+  showInFrame(drafts[0].url);
+  setStatus('');
+  updateControls();
+  captionEl.focus({ preventScroll: true });
+}
+
+function updateControls() {
+  const n = drafts.length;
+  postBtn.textContent = n > 1 ? `Post to the wall (1 of ${n})` : 'Post to the wall';
+  restBtn.hidden = n < 2;
+  restBtn.textContent = `Post all ${n}`;
+}
+
+function showInFrame(url) {
+  shot.classList.add('has-photo');
+  shot.classList.remove('done');
+  preview.className = 'developing';
+  preview.onerror = () => { preview.className = ''; preview.removeAttribute('src'); }; // e.g. a HEIC the browser can't preview
+  preview.src = url;
+  preview.getBoundingClientRect(); // lock in the dark state so the fade-up animates
+  requestAnimationFrame(() => { preview.className = 'developed'; });
+}
+
+function setStatus(text, kind) {
+  statusEl.textContent = text;
+  statusEl.className = kind || '';
+}
+
+async function post() {
+  if (posting || !drafts.length) return false;
+  posting = true;
+  postBtn.disabled = true;
+  captionEl.disabled = true;
+  const d = drafts[0];
+  const result = await send(d.file, captionEl.value);
+  posting = false;
+  postBtn.disabled = false;
+  if (!result.ok) {
+    captionEl.disabled = false;
+    setStatus(result.error, 'err');
+    postBtn.textContent = 'Try again';
+    return false;
+  }
+  drafts.shift();
+  d.mini.classList.add('ok');
+  d.mini.querySelector('b').textContent = '✓';
+  confetti();
+  if (drafts.length) { next(); setStatus('✓ posted! next one…', 'ok'); }
+  else {
+    // Leave the posted polaroid (with its caption) in view until they take another
+    document.body.classList.remove('drafting');
+    document.body.classList.add('posted');
+    shot.classList.add('done');
+    setStatus('✓ it’s on the big screen!', 'ok');
+  }
+  return true;
+}
+
+function send(file, caption) {
+  return new Promise((resolve) => {
+    setStatus('sending…');
+    const fd = new FormData();
+    fd.append('caption', caption);
+    fd.append('photo', file);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/upload');
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+      const pct = Math.round((e.loaded / e.total) * 100);
+      setStatus(pct < 100 ? `sending… ${pct}%` : 'almost there…');
+    };
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch {}
+      resolve(xhr.status === 200 && data.ok ? { ok: true } : { ok: false, error: data.error || 'upload failed — try again' });
+    };
+    xhr.onerror = () => resolve({ ok: false, error: 'no connection — try again' });
+    xhr.send(fd);
+  });
+}
+
+captionEl.disabled = true;
+
+function confetti() {
+  const c = $('confetti'), ctx = c.getContext('2d');
+  c.width = innerWidth * devicePixelRatio; c.height = innerHeight * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  const colors = ['#e4572e', '#f39237', '#f6c445', '#5fae5a', '#3a8fd1'];
+  const parts = Array.from({ length: 110 }, () => ({
+    x: innerWidth / 2, y: innerHeight * 0.45, vx: (Math.random() - .5) * 14, vy: -Math.random() * 15 - 5,
+    r: Math.random() * 6 + 5, c: colors[Math.random() * colors.length | 0], a: Math.random() * 6, va: (Math.random() - .5) * .4,
+  }));
+  let frames = 0;
+  (function tick() {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    parts.forEach((p) => {
+      p.vy += .45; p.x += p.vx; p.y += p.vy; p.a += p.va;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c;
+      ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore();
+    });
+    if (++frames < 110) requestAnimationFrame(tick); else ctx.clearRect(0, 0, innerWidth, innerHeight);
+  })();
+}
+</script>
+</body>
+</html>

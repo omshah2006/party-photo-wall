@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} · Photo Wall</title>
+<meta name="event-title" content="{{TITLE}}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Caveat:wght@600;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #efe6d6; --ink: #2b2622; --soft: #7a6f63; --frame: #fbf9f4; --film: #1f1c1a;
+    --red: #e4572e; --orange: #f39237; --yellow: #f6c445; --green: #5fae5a; --blue: #3a8fd1;
+    --marker: "Permanent Marker", "Marker Felt", "Comic Sans MS", cursive;
+    --hand: Caveat, "Bradley Hand", "Segoe Print", cursive;
+    --type: "Courier Prime", "Courier New", ui-monospace, monospace;
+    --shadow: 0 1px 1px rgba(0,0,0,.08), 0 12px 26px -6px rgba(60,40,20,.38), 0 34px 60px -24px rgba(60,40,20,.35);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background: var(--paper); color: var(--ink); font-family: var(--type); cursor:none; }
+
+  /* Cream paper: a faint, slowly turning 70s sunburst, film grain on top, warm vignette at the edges */
+  #bg { position:fixed; inset:0; z-index:0; overflow:hidden; background: var(--paper); }
+  #bg::before { content:""; position:absolute; left:50%; top:50%; width:250vmax; height:250vmax; margin:-125vmax 0 0 -125vmax;
+    background: repeating-conic-gradient(from 0deg, rgba(243,146,55,.075) 0deg 5deg, transparent 5deg 10deg);
+    animation: spin 300s linear infinite; }
+  #bg::after { content:""; position:absolute; inset:0;
+    background-image:
+      radial-gradient(ellipse at center, transparent 55%, rgba(120,80,40,.22) 100%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .16 0 0 0 0 .1 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #wall { position:fixed; inset:0; z-index:1; }
+  .pol { position:absolute; left:0; top:0; width:var(--w); will-change: transform, opacity;
+    transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(var(--s, 1));
+    transition: transform 1.4s cubic-bezier(.2,.9,.25,1), opacity 1s ease; }
+  .pol .inner { position:relative; background: var(--frame); padding: calc(var(--w) * .055) calc(var(--w) * .055) calc(var(--w) * .2);
+    box-shadow: var(--shadow); animation: bob var(--bob, 9s) ease-in-out infinite alternate; animation-delay: var(--delay, 0s); }
+  .pol.taped .inner::before { content:""; position:absolute; top: calc(var(--w) * -.05); left:50%; width:38%; height: calc(var(--w) * .1);
+    transform: translateX(-50%) rotate(var(--tape, -3deg)); background: rgba(246,226,170,.78); box-shadow: 0 1px 2px rgba(0,0,0,.1); z-index:1; }
+  @keyframes bob { from { transform: translateY(-6px) rotate(-1.2deg); } to { transform: translateY(6px) rotate(1.2deg); } }
+  .pol img { display:block; width:100%; aspect-ratio:1; object-fit:cover; background: var(--film); filter: saturate(.92) contrast(1.03) sepia(.08); }
+  .pol .cap { position:absolute; left:0; right:0; bottom: calc(var(--w) * .045); text-align:center; color: var(--ink);
+    font: 700 calc(var(--w) * .1)/1 var(--hand); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 8%; }
+  .pol.lift { --s: 1.7 !important; z-index: 9000 !important; }
+
+  /* Spotlight for new arrivals: the photo develops from dark, like instant film */
+  #spot { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; flex-direction:column;
+    background: rgba(43,34,26,.74); backdrop-filter: blur(5px) sepia(.3); opacity:0; pointer-events:none; transition: opacity .6s ease; }
+  #spot.show { opacity:1; }
+  #spot .frame { position:relative; background: var(--frame); padding: 2vh 2vh 0; box-shadow: 0 40px 120px rgba(0,0,0,.55);
+    transform: scale(.6) rotate(-6deg); transition: transform .9s cubic-bezier(.2,1.5,.4,1); max-width: 86vw; }
+  #spot .frame::before { content:""; position:absolute; top:-2.2vh; left:50%; width:16vh; height:4.4vh; transform: translateX(-50%) rotate(-3deg);
+    background: rgba(246,226,170,.8); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  #spot.show .frame { transform: scale(1) rotate(-1.5deg); }
+  #spot img { display:block; max-height: 66vh; max-width: calc(86vw - 4vh);
+    filter: brightness(.2) sepia(.8) saturate(.5) contrast(1) blur(4px); transition: filter 0s .7s; }
+  #spot.show img { filter: brightness(1) sepia(.08) saturate(.92) contrast(1.03) blur(0); transition: filter 3.2s ease-out .3s; }
+  #spot .who { color: var(--ink); font: 700 6.5vh/1.1 var(--hand); text-align:center; padding: 1.8vh 2vh 2.4vh; max-width: 80vw; }
+  #spot .frame:has(.who[hidden]) { padding-bottom: 9vh; }
+  #spot .badge { display:flex; flex-direction:column; align-items:center; gap:1.2vh; margin-bottom: 4vh; color: var(--frame);
+    font: 700 3vh var(--type); letter-spacing:.3em; text-transform:uppercase; }
+
+  /* Rainbow stripe, as on the old instant cameras */
+  .stripe { display:flex; height: .8vh; width: 22vh; border-radius: 2px; overflow:hidden; }
+  .stripe i { flex:1; }
+  .stripe i:nth-child(1) { background: var(--red); } .stripe i:nth-child(2) { background: var(--orange); }
+  .stripe i:nth-child(3) { background: var(--yellow); } .stripe i:nth-child(4) { background: var(--green); }
+  .stripe i:nth-child(5) { background: var(--blue); }
+
+  /* Header */
+  /* Title on a taped-up paper label, so photos landing behind it never hide it */
+  #title { position:fixed; top:3.5vh; left:2.5vw; z-index:9500; font: 400 6.4vh/1 var(--marker); transform: rotate(-2.5deg); transform-origin: left top;
+    background: var(--frame); padding: 2.4vh 3vh 2vh; box-shadow: var(--shadow); }
+  #title::before { content:""; position:absolute; top:-1.6vh; left:50%; width:16vh; height:3.4vh; transform: translateX(-50%) rotate(3deg);
+    background: rgba(246,226,170,.8); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+  #title .stripe { margin-top: 1.4vh; }
+  #title span { display:block; margin-top: 1.6vh; font: 700 3.4vh var(--type); letter-spacing:.03em; color: var(--ink); }
+
+  body.loading #empty { transition:none; visibility:hidden; }
+  #empty { position:fixed; left:0; right:0; top:50%; transform: translateY(-50%) rotate(-2deg); text-align:center; z-index:9400;
+    font: 700 9vh var(--hand); opacity:0; transition: opacity .6s; }
+  body.empty #empty { opacity:.85; }
+
+  canvas#confetti { position:fixed; inset:0; z-index:10001; pointer-events:none; width:100%; height:100%; }
+  #hint { position:fixed; bottom:1vh; left:1vw; z-index:9500; font: 12px var(--type); color: var(--soft); opacity:.6; }
+</style>
+</head>
+<body class="loading">
+<div id="bg"></div>
+<div id="wall"></div>
+<div id="title"><div class="stripe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><span id="subtitle"></span></div>
+<div id="empty">be the first to share a photo!</div>
+<div id="spot"><div class="badge"><span id="badge">New photo!</span><div class="stripe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><div class="frame"><img id="spotImg" alt=""><div class="who" id="spotWho"></div></div></div>
+<canvas id="confetti"></canvas>
+<div id="hint">press F for fullscreen</div>
+
+<script>
+// Customize with URL params, e.g. /wall?title=Om's%2030th&sub=Oct%2010
+const params = new URLSearchParams(location.search);
+const MAX_ON_WALL = Number(params.get('max')) || 5;
+const SPOT_MS = 7000;       // how long a new photo is spotlighted
+const IDLE_EVERY_MS = 9000; // lift a random photo when nothing new is arriving
+const ROTATE_EVERY_MS = 6000; // when the wall is full, bring back an older photo this often
+
+const $ = (id) => document.getElementById(id);
+$('title').prepend(document.createTextNode(params.get('title') || document.querySelector('meta[name=event-title]').content));
+
+const wall = $('wall');
+const known = new Map();  // id -> { photo, el }
+let onWall = [];          // ids currently placed, oldest first
+let slots = [], slotCursor = 0, z = 1, total = 0;
+
+// ---------- layout ----------
+const H_CAP = () => innerHeight * .4;
+function polWidth() {
+  const area = innerWidth * innerHeight;
+  return Math.max(140, Math.min(H_CAP(), Math.sqrt(area / MAX_ON_WALL) * 1.05));
+}
+// Hand-placed collage for the default five big polaroids (centers as fractions of the
+// screen; the top-left is left clear for the title label).
+const FIVE = [[.50, .72], [.78, .27], [.17, .71], [.43, .29], [.83, .70]];  // fill order
+function buildSlots() {
+  const W = innerWidth, H = innerHeight;
+  if (MAX_ON_WALL === 5) {
+    const w = Math.min(H * .37, W * .21), h = w * 1.26;
+    slots = FIVE.map(([fx, fy]) => ({
+      x: Math.max(0, Math.min(W - w, fx * W - w / 2 + (Math.random() - .5) * w * .12)),
+      y: Math.max(0, Math.min(H - h, fy * H - h / 2 + (Math.random() - .5) * h * .1)),
+      r: (Math.random() - .5) * 14,
+    }));
+    document.documentElement.style.setProperty('--w', w + 'px');
+    return;
+  }
+  const w = polWidth(), h = w * 1.2;
+  const cols = Math.max(1, Math.round(Math.sqrt(MAX_ON_WALL * W / H)));
+  const rows = Math.ceil(MAX_ON_WALL / cols);
+  const cw = (W - w) / Math.max(1, cols - 1), ch = (H - h) / Math.max(1, rows - 1);
+  slots = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    slots.push({
+      x: Math.max(0, Math.min(W - w, c * cw + (Math.random() - .5) * cw * .5)),
+      y: Math.max(0, Math.min(H - h, r * ch + (Math.random() - .5) * ch * .5)),
+      r: (Math.random() - .5) * 18,
+    });
+  }
+  // Order slots so each next one is as far as possible from those already used —
+  // keeps the wall evenly spread even when only a few photos are up.
+  const ordered = [slots.splice(Math.random() * slots.length | 0, 1)[0]];
+  while (slots.length) {
+    let best = 0, bestD = -1;
+    slots.forEach((s, i) => {
+      const d = Math.min(...ordered.map((o) => (o.x - s.x) ** 2 + (o.y - s.y) ** 2));
+      if (d > bestD) { bestD = d; best = i; }
+    });
+    ordered.push(slots.splice(best, 1)[0]);
+  }
+  slots = ordered;
+  document.documentElement.style.setProperty('--w', w + 'px');
+}
+function place(el, slot) {
+  el.style.setProperty('--x', slot.x + 'px');
+  el.style.setProperty('--y', slot.y + 'px');
+  el.style.setProperty('--r', slot.r + 'deg');
+}
+addEventListener('resize', () => {
+  buildSlots();
+  onWall.forEach((id, i) => { const k = known.get(id); if (k?.el) { k.el._slot = slots[i % slots.length]; place(k.el, k.el._slot); } });
+  slotCursor = onWall.length;
+});
+
+// ---------- polaroids ----------
+function makePolaroid(photo) {
+  const el = document.createElement('div');
+  el.className = Math.random() < .45 ? 'pol taped' : 'pol';
+  el.style.setProperty('--tape', ((Math.random() - .5) * 10) + 'deg');
+  el.style.setProperty('--bob', (7 + Math.random() * 6) + 's');
+  el.style.setProperty('--delay', (-Math.random() * 10) + 's');
+  const inner = document.createElement('div');
+  inner.className = 'inner';
+  const img = document.createElement('img');
+  img.src = photo.url;
+  img.loading = 'eager';
+  const cap = document.createElement('div');
+  cap.className = 'cap';
+  cap.textContent = photo.caption || '';
+  inner.append(img, cap);
+  el.append(inner);
+  return el;
+}
+
+// Take a photo off the wall (it stays in `known`, so it can rotate back later)
+function retire(id) {
+  onWall = onWall.filter((x) => x !== id);
+  const k = known.get(id), el = k?.el;
+  if (!el) return null;
+  k.el = null;
+  el.style.opacity = 0;
+  el.style.setProperty('--s', .85);
+  setTimeout(() => el.remove(), 1000);
+  return el._slot;
+}
+
+function addToWall(photo, { animateFromCenter, dropIn } = {}) {
+  const el = makePolaroid(photo);
+  // When the wall is full, the photo that's been up longest makes room, and the newcomer takes its spot
+  let slot = null;
+  if (onWall.length >= MAX_ON_WALL) slot = retire(onWall[0]);
+  if (!slot) slot = slots[slotCursor++ % slots.length];
+  el._slot = slot;
+  el.style.zIndex = ++z;
+
+  if (dropIn) {
+    // Returning photo: fades in slightly large and settles onto the wall
+    place(el, slot);
+    el.style.opacity = 0;
+    el.style.setProperty('--s', 1.25);
+    wall.append(el);
+    el.getBoundingClientRect();
+    requestAnimationFrame(() => { el.style.opacity = 1; el.style.setProperty('--s', 1); });
+  } else if (animateFromCenter) {
+    const w = polWidth();
+    place(el, { x: innerWidth / 2 - w / 2, y: innerHeight / 2 - w * .6, r: -2 });
+    el.style.setProperty('--s', 2.6);
+    wall.append(el);
+    el.getBoundingClientRect(); // force layout so the transition runs
+    requestAnimationFrame(() => { el.style.setProperty('--s', 1); place(el, slot); });
+  } else {
+    place(el, slot);
+    wall.append(el);
+  }
+  const k = known.get(photo.id);
+  k.el = el;
+  k.shownAt = Date.now();
+  onWall.push(photo.id);
+  document.body.classList.remove('empty');
+}
+
+function removePhoto(id) {
+  const k = known.get(id);
+  if (!k) return;
+  if (k.el) { k.el.style.opacity = 0; setTimeout(() => k.el && k.el.remove(), 1000); }
+  onWall = onWall.filter((x) => x !== id);
+  spotQueue = spotQueue.filter((p) => p.id !== id);
+  known.delete(id);
+  total = Math.max(0, total - 1);
+  if (!onWall.length) document.body.classList.add('empty');
+}
+
+
+// ---------- spotlight queue ----------
+let spotQueue = [], spotting = false;
+function enqueue(photo) {
+  if (known.has(photo.id)) return;
+  known.set(photo.id, { photo, el: null });
+  total++;
+  spotQueue.push(photo);
+  runSpot();
+}
+function preload(src) {
+  return new Promise((res) => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = src; });
+}
+async function runSpot() {
+  if (spotting || !spotQueue.length) return;
+  spotting = true;
+  const photo = spotQueue.shift();
+  const ok = await preload(photo.url);
+  if (ok && known.has(photo.id)) {
+    $('badge').textContent = spotQueue.length ? `New photo! (+${spotQueue.length} more)` : 'New photo!';
+    $('spotImg').src = photo.url;
+    const who = $('spotWho');
+    who.textContent = photo.caption || '';
+    who.hidden = !photo.caption;
+    $('spot').classList.add('show');
+    burst();
+    // Show shorter when there's a backlog so the line keeps moving
+    await wait(spotQueue.length > 3 ? 3500 : SPOT_MS);
+    $('spot').classList.remove('show');
+    await wait(350);
+    if (known.has(photo.id)) addToWall(photo, { animateFromCenter: true });
+    await wait(900);
+  }
+  spotting = false;
+  runSpot();
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- rotation: when there are more photos than fit, keep cycling older ones back in ----------
+setInterval(() => {
+  if (spotting || spotQueue.length || onWall.length < MAX_ON_WALL) return;
+  // The off-wall photo that has gone longest without being shown (never-shown ones first, oldest upload first)
+  let pick = null;
+  for (const k of known.values()) {
+    if (k.el || spotQueue.includes(k.photo)) continue;
+    if (!pick || (k.shownAt || 0) < (pick.shownAt || 0)) pick = k;
+  }
+  if (!pick) return;
+  // Make room by retiring the photo that's been up longest — but not one that's mid-"lift"
+  const outId = onWall.find((id) => !known.get(id)?.el?.classList.contains('lift'));
+  if (!outId) return;
+  onWall = [outId, ...onWall.filter((id) => id !== outId)]; // addToWall retires onWall[0]
+  addToWall(pick.photo, { dropIn: true });
+}, ROTATE_EVERY_MS);
+
+// ---------- idle motion: lift a random photo now and then ----------
+setInterval(() => {
+  if (spotting || onWall.length < 2) return;
+  const id = onWall[Math.random() * onWall.length | 0];
+  const el = known.get(id)?.el;
+  if (!el) return;
+  const s = el._slot, w = polWidth();
+  // Nudge toward the center a bit so the enlarged photo stays on screen
+  const cx = Math.max(w * .4, Math.min(innerWidth - w * 1.4, s.x));
+  const cy = Math.max(w * .5, Math.min(innerHeight - w * 1.7, s.y));
+  el.style.setProperty('--x', cx + 'px'); el.style.setProperty('--y', cy + 'px'); el.style.setProperty('--r', '0deg');
+  el.classList.add('lift');
+  setTimeout(() => { el.classList.remove('lift'); place(el, s); el.style.zIndex = ++z; }, 4000);
+}, IDLE_EVERY_MS);
+
+// ---------- confetti ----------
+const cv = $('confetti'), ctx = cv.getContext('2d');
+let parts = [], anim = false;
+function burst() {
+  cv.width = innerWidth; cv.height = innerHeight;
+  const colors = ['#e4572e', '#f39237', '#f6c445', '#5fae5a', '#3a8fd1', '#fbf9f4'];
+  for (let i = 0; i < 220; i++) {
+    const side = i % 2;
+    parts.push({ x: side ? innerWidth + 10 : -10, y: innerHeight * (.55 + Math.random() * .4),
+      vx: (side ? -1 : 1) * (Math.random() * 16 + 8), vy: -Math.random() * 22 - 8,
+      r: Math.random() * 10 + 6, c: colors[Math.random() * colors.length | 0], a: Math.random() * 6, va: (Math.random() - .5) * .3, life: 0 });
+  }
+  if (!anim) { anim = true; requestAnimationFrame(tick); }
+}
+function tick() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  parts = parts.filter((p) => p.y < innerHeight + 40 && p.life++ < 400);
+  for (const p of parts) {
+    p.vy += .4; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += p.va;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c;
+    ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore();
+  }
+  if (parts.length) requestAnimationFrame(tick); else { anim = false; ctx.clearRect(0, 0, cv.width, cv.height); }
+}
+
+// ---------- data ----------
+async function loadExisting() {
+  const list = await fetch('/api/photos').then((r) => r.json());
+  return list;
+}
+let shownUrl = '';
+function showUrl(info) {
+  if (!info || info.url === shownUrl) return;
+  shownUrl = info.url;
+  $('subtitle').textContent = info.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+}
+async function init() {
+  buildSlots();
+  fetch('/api/info').then((r) => r.json()).then(showUrl);
+  const list = await loadExisting();
+  total = list.length;
+  list.forEach((p) => known.set(p.id, { photo: p, el: null }));
+  list.slice(-MAX_ON_WALL).forEach((p) => addToWall(p, { animateFromCenter: false }));
+  if (!list.length) document.body.classList.add('empty');
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('loading')));
+
+  const es = new EventSource('/events');
+  es.addEventListener('info', (e) => showUrl(JSON.parse(e.data)));
+  es.addEventListener('photo', (e) => enqueue(JSON.parse(e.data)));
+  es.addEventListener('remove', (e) => removePhoto(JSON.parse(e.data).id));
+  // Whenever the stream (re)connects, catch up on anything uploaded while we weren't listening
+  es.onopen = async () => { (await loadExisting()).forEach(enqueue); };
+  // Also poll as a backup: some proxies/tunnels buffer the live stream
+  setInterval(sync, 4000);
+}
+async function sync() {
+  let list;
+  try { list = await loadExisting(); } catch { return; }
+  const ids = new Set(list.map((p) => p.id));
+  [...known.keys()].filter((id) => !ids.has(id)).forEach(removePhoto);
+  list.forEach(enqueue);
+  fetch('/api/info').then((r) => r.json()).then(showUrl).catch(() => {});
+}
+init();
+
+// ---------- fullscreen ----------
+function fullscreen() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
+addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') fullscreen(); });
+addEventListener('dblclick', fullscreen);
+</script>
+</body>
+</html>

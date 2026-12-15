@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo Wall Admin</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; padding: 24px 16px; background:#14101f; color:#eee; font: 15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-bottom: 20px; }
+  h1 { margin:0; font-size: 24px; }
+  .count { color:#aaa; }
+  a.btn, button { display:inline-block; background:#ff5fa2; color:#fff; border:0; border-radius:10px; padding:12px 18px; font-weight:700;
+    font-size:15px; text-decoration:none; cursor:pointer; }
+  a.btn.ghost { background:#2a2340; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap:12px; }
+  .card { background:#221b33; border-radius:12px; overflow:hidden; }
+  .card img { display:block; width:100%; aspect-ratio:1; object-fit:cover; background:#000; }
+  .card .meta { padding: 8px 10px; font-size:13px; }
+  .card .meta .who { font-weight:700; }
+  .card .meta .cap { color:#bbb; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .card .row { display:flex; justify-content:space-between; align-items:center; margin-top:6px; color:#888; font-size:12px; }
+  .card button { background:#3a2a3a; padding:6px 10px; font-size:12px; }
+  .card button.confirm { background:#e0464a; }
+  #err { background:#4a1f25; padding:16px; border-radius:12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>📸 Photo Wall Admin</h1><div class="count" id="count"></div></div>
+    <div>
+      <a class="btn ghost" href="/wall" target="_blank">Open wall</a>
+      <a class="btn" id="dl" href="#">⬇️ Download all (.zip)</a>
+    </div>
+  </header>
+  <div id="err" hidden></div>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+const key = new URLSearchParams(location.search).get('key') || '';
+const $ = (id) => document.getElementById(id);
+$('dl').href = '/api/admin/download?key=' + encodeURIComponent(key);
+
+async function init() {
+  const ok = await fetch('/api/admin/check?key=' + encodeURIComponent(key)).then((r) => r.ok);
+  if (!ok) {
+    $('err').hidden = false;
+    $('err').textContent = 'Wrong or missing admin key. Use the admin link printed in the terminal when the server started.';
+    $('dl').hidden = true;
+    return;
+  }
+  render(await fetch('/api/photos').then((r) => r.json()));
+  const es = new EventSource('/events');
+  es.addEventListener('photo', async () => render(await fetch('/api/photos').then((r) => r.json())));
+  es.addEventListener('remove', (e) => { document.querySelector(`[data-id="${JSON.parse(e.data).id}"]`)?.remove(); updateCount(); });
+  // Backup polling in case the live stream is buffered (e.g. opened through the public link)
+  setInterval(async () => {
+    const list = await fetch('/api/photos').then((r) => r.json()).catch(() => null);
+    if (list && list.map((p) => p.id).join() !== [...$('grid').children].map((c) => c.dataset.id).reverse().join()) render(list);
+  }, 5000);
+}
+
+function updateCount() {
+  const n = $('grid').children.length;
+  $('count').textContent = `${n} photo${n === 1 ? '' : 's'}`;
+}
+
+function render(list) {
+  const grid = $('grid');
+  grid.innerHTML = '';
+  list.slice().reverse().forEach((p) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.id = p.id;
+    card.innerHTML = '<a target="_blank"><img loading="lazy"></a><div class="meta"><div class="who"></div><div class="cap"></div>' +
+      '<div class="row"><span class="time"></span><button>Remove</button></div></div>';
+    card.querySelector('a').href = p.url;
+    card.querySelector('img').src = p.url;
+    card.querySelector('.who').textContent = p.name || '';
+    card.querySelector('.cap').textContent = p.caption || ' ';
+    card.querySelector('.time').textContent = new Date(p.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const btn = card.querySelector('button');
+    btn.onclick = async () => {
+      if (!btn.classList.contains('confirm')) {
+        btn.classList.add('confirm'); btn.textContent = 'Tap to confirm';
+        setTimeout(() => { btn.classList.remove('confirm'); btn.textContent = 'Remove'; }, 3000);
+        return;
+      }
+      await fetch(`/api/admin/photos/${p.id}?key=${encodeURIComponent(key)}`, { method: 'DELETE' });
+    };
+    grid.append(card);
+  });
+  updateCount();
+}
+init();
+</script>
+</body>
+</html>
