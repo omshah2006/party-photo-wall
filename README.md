@@ -22,7 +22,7 @@ You need [Node.js](https://nodejs.org) 22.9 or newer, and [`cloudflared`](https:
 for the public link (`brew install cloudflared` on a Mac).
 
 ```bash
-git clone https://github.com/<you>/party-photo-wall.git
+git clone https://github.com/omshah2006/party-photo-wall.git
 cd party-photo-wall
 npm install
 cp .env.example .env     # then edit EVENT_TITLE and ADMIN_KEY
